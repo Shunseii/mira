@@ -35,12 +35,12 @@ type SpringConfig = { mass: number; stiffness: number; damping: number; overshoo
 
 const spring = (config: SpringConfig): TransitionPreset["transitionSpec"]["open"] => ({
   animation: "spring",
-  // The gesture value is in points: within half a point and slower than 10 pt/s, what's left is invisible.
+  // Values are in points: within half a point and slower than 10 pt/s, what's left is invisible.
   config: { ...config, restDisplacementThreshold: 0.5, restSpeedThreshold: 10 },
 });
 
 const PUSH_SPEC = spring(SPRING_SCREEN);
-// Clamped too, so a fast swipe-release can't carry the screen underneath past full size.
+// Clamped so the screen underneath can't overshoot past full size.
 const BACK_SPEC = spring({ ...SPRING_SCREEN_BACK, overshootClamping: true });
 
 const timed = (duration: number): TransitionPreset["transitionSpec"]["open"] => ({
@@ -83,7 +83,7 @@ const perBackground = (create: (background: string) => StackCardStyleInterpolato
 
 const backdropFor = (background: string) => mix({ color: "#000000", base: background, amount: BACKDROP_SHADE });
 
-/** The new screen slides in from the right with a shadow and a small bounce; the one underneath sits back. Swipe back runs it in reverse. */
+/** The new screen slides in from the right with a shadow and a small bounce; the one underneath sits back. Going back runs it in reverse. */
 const springPushFor = perBackground((background) => {
   const backdrop = backdropFor(background);
   return ({ current, next, inverted, layouts }) => {
@@ -131,17 +131,14 @@ type TransitionOptions = { reduceMotion: boolean; background: string };
 export const pushTransition = ({ reduceMotion, background }: TransitionOptions): StackNavigationOptions =>
   reduceMotion
     ? {
-        gestureEnabled: true,
-        gestureDirection: "horizontal",
+        gestureEnabled: false,
         cardOverlayEnabled: false,
         cardShadowEnabled: false,
         cardStyleInterpolator: forCrossfade,
         transitionSpec: { open: timed(CROSSFADE_MS), close: timed(CROSSFADE_MS) },
       }
     : {
-        // On by default only on iOS. On Android with gesture navigation the system's back swipe usually gets the edge first; it still pops with the spring.
-        gestureEnabled: true,
-        gestureDirection: "horizontal",
+        gestureEnabled: false,
         cardOverlayEnabled: true,
         cardShadowEnabled: true,
         cardStyleInterpolator: springPushFor(background),
