@@ -1060,16 +1060,17 @@ export default function ListScreen() {
   const previous = index > 0 ? months[index - 1] : undefined;
   const next = index >= 0 && index < months.length - 1 ? months[index + 1] : undefined;
 
-  // Android back leaves reorder mode before it leaves the screen.
+  // Android back leaves reorder mode, or clears the search, before it leaves the screen.
   useFocusEffect(
     useCallback(() => {
-      if (!reorderMode) return undefined;
+      if (!reorderMode && !searching) return undefined;
       const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-        setReorderMode(false);
+        if (reorderMode) setReorderMode(false);
+        else setSearch("");
         return true;
       });
       return () => subscription.remove();
-    }, [reorderMode]),
+    }, [reorderMode, searching]),
   );
 
   useEffect(() => {
