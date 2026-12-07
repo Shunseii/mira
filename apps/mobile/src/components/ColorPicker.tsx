@@ -9,8 +9,9 @@ import {
   type GroupTone,
 } from "@mira/shared";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
+import { GestureHandlerRefContext } from "expo-router/js-stack";
 import { LinearGradient } from "expo-linear-gradient";
-import { forwardRef, memo, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, memo, use, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
@@ -77,6 +78,18 @@ const Swatch = ({
 };
 
 /**
+ * The scroll view as a gesture the screen's swipe back waits for, so a touch that starts on the row scrolls it.
+ * Without it the swipe back takes the drag and cancels the scroll before it starts.
+ */
+const useScrollBeforeSwipeBack = () => {
+  const swipeBack = use(GestureHandlerRefContext);
+  return useMemo(() => {
+    const scroll = Gesture.Native();
+    return swipeBack && typeof swipeBack === "object" ? scroll.blocksExternalGesture(swipeBack) : scroll;
+  }, [swipeBack]);
+};
+
+/**
  * One horizontally scrolling row (design frame 9): No colour | solids |
  * curated gradients | custom. Swatches show theme-derived shades, never raw hexes.
  */
@@ -94,6 +107,7 @@ export const ColorRow = memo(
     const custom = value.color && !value.color2 && !isPreset ? { color: value.color } : undefined;
     const scroller = useRef<ScrollView>(null);
     const scrolledToSelection = useRef(false);
+    const scrollGesture = useScrollBeforeSwipeBack();
     // Bring the current colour into view once, when the screen opens.
     const revealSelected = (x: number) => {
       if (scrolledToSelection.current) return;
@@ -103,74 +117,76 @@ export const ColorRow = memo(
 
     return (
       <View>
-        <ScrollView
-          ref={scroller}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          // Room for the selected swatch's ring, which the scroll view would otherwise clip.
-          style={styles.ringRoom}
-          contentContainerStyle={styles.row}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Tap
-            unstable_pressDelay={PRESS_DELAY_MS}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: !value.color }}
-            accessibilityLabel="No color"
-            pressScale={0.88}
-            onPress={() => onChange({})}
-            style={[styles.swatch, styles.noColor, { borderColor: value.color ? colors.ink3 : colors.ink }]}
+        <GestureDetector gesture={scrollGesture}>
+          <ScrollView
+            ref={scroller}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            // Room for the selected swatch's ring, which the scroll view would otherwise clip.
+            style={styles.ringRoom}
+            contentContainerStyle={styles.row}
+            keyboardShouldPersistTaps="handled"
           >
-            <Icon name="ban" size={18} color={value.color ? colors.ink3 : colors.ink} />
-          </Tap>
-          <Divider />
-          {solids.map((preset) => (
-            <Swatch
-              key={preset.label}
-              appearance={preset.appearance}
-              label={preset.label}
-              selected={sameAppearance(preset.appearance, value)}
-              onPress={() => onChange(preset.appearance)}
-              onSelectedLayout={revealSelected}
-            />
-          ))}
-          <Divider />
-          {gradients.map((preset) => (
-            <Swatch
-              key={preset.label}
-              appearance={preset.appearance}
-              label={preset.label}
-              selected={sameAppearance(preset.appearance, value)}
-              onPress={() => onChange(preset.appearance)}
-              onSelectedLayout={revealSelected}
-            />
-          ))}
-          {keptGradient ? (
-            <Swatch
-              appearance={keptGradient}
-              label="Gradient from a newer version, kept"
-              selected
-              onPress={() => undefined}
-              onSelectedLayout={revealSelected}
-            />
-          ) : null}
-          <Divider />
-          {custom ? (
-            <Swatch appearance={custom} label="Custom color, tap to edit" selected onPress={onCustom} onSelectedLayout={revealSelected} />
-          ) : (
             <Tap
               unstable_pressDelay={PRESS_DELAY_MS}
-              accessibilityRole="button"
-              accessibilityLabel="Custom color"
-              feedback="select"
+              accessibilityRole="radio"
+              accessibilityState={{ selected: !value.color }}
+              accessibilityLabel="No color"
               pressScale={0.88}
-              onPress={onCustom}
-              style={[styles.swatch, styles.custom, { backgroundColor: colors.surface, borderColor: colors.line }]}
+              onPress={() => onChange({})}
+              style={[styles.swatch, styles.noColor, { borderColor: value.color ? colors.ink3 : colors.ink }]}
             >
-              <Icon name="plus" size={18} color={colors.ink3} />
+              <Icon name="ban" size={18} color={value.color ? colors.ink3 : colors.ink} />
             </Tap>
-          )}
-        </ScrollView>
+            <Divider />
+            {solids.map((preset) => (
+              <Swatch
+                key={preset.label}
+                appearance={preset.appearance}
+                label={preset.label}
+                selected={sameAppearance(preset.appearance, value)}
+                onPress={() => onChange(preset.appearance)}
+                onSelectedLayout={revealSelected}
+              />
+            ))}
+            <Divider />
+            {gradients.map((preset) => (
+              <Swatch
+                key={preset.label}
+                appearance={preset.appearance}
+                label={preset.label}
+                selected={sameAppearance(preset.appearance, value)}
+                onPress={() => onChange(preset.appearance)}
+                onSelectedLayout={revealSelected}
+              />
+            ))}
+            {keptGradient ? (
+              <Swatch
+                appearance={keptGradient}
+                label="Gradient from a newer version, kept"
+                selected
+                onPress={() => undefined}
+                onSelectedLayout={revealSelected}
+              />
+            ) : null}
+            <Divider />
+            {custom ? (
+              <Swatch appearance={custom} label="Custom color, tap to edit" selected onPress={onCustom} onSelectedLayout={revealSelected} />
+            ) : (
+              <Tap
+                unstable_pressDelay={PRESS_DELAY_MS}
+                accessibilityRole="button"
+                accessibilityLabel="Custom color"
+                feedback="select"
+                pressScale={0.88}
+                onPress={onCustom}
+                style={[styles.swatch, styles.custom, { backgroundColor: colors.surface, borderColor: colors.line }]}
+              >
+                <Icon name="plus" size={18} color={colors.ink3} />
+              </Tap>
+            )}
+          </ScrollView>
+        </GestureDetector>
         <LinearGradient
           pointerEvents="none"
           colors={[tint({ color: colors.bg, alpha: 0 }), colors.bg]}
