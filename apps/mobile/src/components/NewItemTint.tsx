@@ -59,7 +59,8 @@ const TintFade = ({ tint, cleared, color }: { tint: RowTint | undefined; cleared
     else if (phase === "held") opacity.set(previous === undefined && arrivedFresh && !reduceMotion ? withDelay(delayMs, withTiming(1, FADE_IN), ReduceMotion.Never) : 1);
     else if (phase === "fading" && previous === "held") opacity.set(fadeOut(delayMs));
     else if (phase === "own") opacity.set(withSequence(withTiming(1, { duration: 0 }), fadeOut(delayMs + (reduceMotion ? REDUCED_OWN_HOLD_MS : OWN_HOLD_MS))));
-    else if (phase === undefined && previous === "held") opacity.set(0);
+    // Normally already 0 after a fade, but a fade the OS cut short (the app closed mid-fade) would otherwise stay put.
+    else if (phase === undefined) opacity.set(0);
   }, [arrivedFresh, cleared, delayMs, opacity, phase, reduceMotion]);
 
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));

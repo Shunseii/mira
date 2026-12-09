@@ -294,7 +294,10 @@ export const startHousehold = async ({
   void connect();
 
   const appState: NativeEventSubscription = AppState.addEventListener("change", (next) => {
-    if (next !== "active") return;
+    if (next !== "active") {
+      tracker.flush();
+      return;
+    }
     housekeeping();
     void nudge();
   });

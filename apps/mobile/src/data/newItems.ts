@@ -16,6 +16,8 @@ export type NewItemsTracker = {
   /** Someone else's items this device hasn't shown long enough to count as seen. */
   unseen: ExternalStore<UnseenItems>;
   markSeen: (seen: readonly { itemId: string; delayMs: number }[]) => void;
+  /** Saves now instead of after the usual delay, for when the app may be closed. */
+  flush: () => void;
   /** From now on, items a sync adds count as arrivals (not before the first full sync, which brings everything). */
   startCounting: () => void;
   stop: () => void;
@@ -69,6 +71,11 @@ export const trackNewItems = ({
       console.warn("[newItems] couldn't save unseen items", error);
     }
   };
+  const flush = () => {
+    if (!persistTimer) return;
+    clearTimeout(persistTimer);
+    persist();
+  };
   const update = (next: UnseenItems) => {
     unseen.set(next);
     if (persistTimer) clearTimeout(persistTimer);
@@ -115,16 +122,14 @@ export const trackNewItems = ({
   return {
     unseen,
     markSeen,
+    flush,
     startCounting: () => {
       counting = true;
     },
     stop: () => {
       store.delListener(listener);
       for (const timer of forgetTimers) clearTimeout(timer);
-      if (persistTimer) {
-        clearTimeout(persistTimer);
-        persist();
-      }
+      flush();
     },
   };
 };

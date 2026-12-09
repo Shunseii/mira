@@ -16,7 +16,7 @@ import {
   type MonthView,
 } from "@mira/shared";
 import { router, useFocusEffect } from "expo-router";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AppState, BackHandler, RefreshControl, type ScrollView, StyleSheet, TextInput, View } from "react-native";
 import Animated, {
   type AnimatedRef,
@@ -845,6 +845,16 @@ const useScrollToAdded = ({
   );
 };
 
+/**
+ * Read at subscribe time as well as on each change, so the app turning active between the first render and the
+ * subscription (a cold start on iOS passes through inactive) can't be missed and leave held rows tinted for good.
+ */
+const subscribeToAppState = (onChange: () => void) => {
+  const subscription = AppState.addEventListener("change", onChange);
+  return () => subscription.remove();
+};
+const isAppInFront = () => AppState.currentState !== "background" && AppState.currentState !== "inactive";
+
 /** How often rows waiting to be seen are checked for being on screen. */
 const SEEN_TICK_MS = 250;
 /** Someone else's item counts as seen once its row has been at least half on screen this long without a break. */
@@ -886,11 +896,7 @@ const useSeenItems = ({
     [markSeen],
   );
 
-  const [active, setActive] = useState(AppState.currentState !== "background" && AppState.currentState !== "inactive");
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (next) => setActive(next === "active"));
-    return () => subscription.remove();
-  }, []);
+  const active = useSyncExternalStore(subscribeToAppState, isAppInFront);
 
   // A focus effect rather than useIsFocused: that re-renders the whole list on every push and pop, in the same
   // render as the screen being opened, which holds up the start of the transition.
